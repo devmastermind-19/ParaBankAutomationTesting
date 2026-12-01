@@ -1,0 +1,116 @@
+name: ParaBank BDD UI Automation CI
+
+on:
+  push:
+    branches: [ main, development ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  parabank-bdd-tests:
+    name: Sequential BDD Suite (Excel + MySQL + Redis + Allure)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: ci_root_password
+          MYSQL_DATABASE: parabank_automation_db
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -pci_root_password"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Install Playwright Chromium browser
+        run: |
+          playwright install --with-deps chromium
+
+      - name: Install MySQL client and seed CI database
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mysql-client
+          mysql -h 127.0.0.1 -P 3306 -u root -pci_root_password < data/sql/schema.sql
+          mysql -h 127.0.0.1 -P 3306 -u root -pci_root_password < data/sql/seed_data.sql
+
+      - name: Run ParaBank BDD tests sequentially (single browser instance)
+        env:
+          BASE_URL: https://parabank.parasoft.com/parabank
+          BROWSER: chromium
+          HEADLESS: "true"
+          SLOW_MO: "0"
+          PARABANK_ENV: CI
+          EXCEL_FILE_PATH: data/test_data.xlsx
+          DB_HOST: 127.0.0.1
+          DB_PORT: "3306"
+          DB_NAME: parabank_automation_db
+          DB_USER: root
+          DB_PASSWORD: ci_root_password
+          REDIS_HOST: 127.0.0.1
+          REDIS_PORT: "6379"
+          REDIS_DB: "0"
+          ALLURE_RESULTS_DIR: allure-results
+          SCREENSHOTS_DIR: screenshots
+        run: |
+          pytest
+
+      - name: Generate Allure HTML report
+        if: always()
+        run: |
+          npm install -g allure-commandline --no-audit --no-fund
+          allure generate allure-results --clean -o allure-report
+
+      - name: Upload Allure results artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: allure-results
+          path: allure-results/
+          retention-days: 14
+
+      - name: Upload Allure HTML report artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: allure-report
+          path: allure-report/
+          retention-days: 14
+
+      - name: Upload failure screenshots artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: failure-screenshots
+          path: screenshots/
+          if-no-files-found: ignore
+          retention-days: 14

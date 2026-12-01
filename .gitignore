@@ -1,0 +1,25 @@
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+
+# Python Virtual Environments & Bytecode
+venv/
+venv1/
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Generated Reports & Artifacts
+allure-results/
+allure-report/
+screenshots/*.png
+reports/
+
+# IDE & OS Files
+.vscode/*
+!.vscode/settings.json
+.DS_Store
+Thumbs.db
