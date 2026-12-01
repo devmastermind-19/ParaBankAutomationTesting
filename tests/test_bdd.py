@@ -6,3 +6,4 @@ from features.steps.bdd_steps import *  # noqa: F401,F403
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FEATURE_DIR = os.path.join(BASE_DIR, "features")
+scenarios(os.path.join(FEATURE_DIR, "TS_01_registration.feature"))
