@@ -15,7 +15,7 @@ __pycache__/
 # Generated Reports & Artifacts
 allure-results/
 allure-report/
-screenshots/*.png
+screenshots/
 reports/
 
 # IDE & OS Files
